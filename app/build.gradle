@@ -1,0 +1,16 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.noa1234.beachos1"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.noa1234.beachos1"
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+}

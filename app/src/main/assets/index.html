@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BeachOS1 - Varsayılan Ana Ekran</title>
+<style>
+  :root {
+    --accent: #38bdf8;
+    --glass: rgba(255, 255, 255, 0.16);
+    --text: #ffffff;
+    --wall: linear-gradient(180deg, #0284c7 0%, #0369a1 50%, #0f172a 100%);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'Google Sans', system-ui, -apple-system, sans-serif;
+  }
+  body {
+    background: var(--wall);
+    color: var(--text);
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    transition: background 0.5s ease;
+  }
+  #lockscreen {
+    position: fixed; inset: 0; z-index: 100; background: var(--wall);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 70px 24px 40px; transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  }
+  #lockscreen.unlocked { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+  .lock-time { font-size: 74px; font-weight: 700; letter-spacing: -2px; text-shadow: 0 4px 20px rgba(0,0,0,0.25); }
+  .lock-date { font-size: 18px; font-weight: 500; opacity: 0.92; margin-top: 4px; }
+  .unlock-area { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .unlock-btn {
+    padding: 12px 28px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.2); backdrop-filter: blur(18px); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .home-bar { width: 130px; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.85); }
+  #home { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 28px 18px 20px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 0 6px 12px; }
+  .brand-pill {
+    font-size: 14px; font-weight: 600; padding: 6px 14px; border-radius: 99px;
+    background: var(--glass); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.22);
+  }
+  .settings-btn {
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25);
+    background: var(--glass); backdrop-filter: blur(16px); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  #app-grid {
+    flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: min-content;
+    gap: 18px 10px; overflow-y: auto; padding: 6px 2px;
+  }
+  .app-item { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .app-item:active { transform: scale(0.86); }
+  .app-icon {
+    width: 58px; height: 58px; border-radius: 16px; object-fit: cover;
+    background: rgba(255,255,255,0.18); backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.2);
+  }
+  .app-name { font-size: 12px; font-weight: 500; text-align: center; max-width: 72px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty-note {
+    grid-column: 1 / -1; text-align: center; padding: 28px 16px;
+    background: rgba(0,0,0,0.28); backdrop-filter: blur(14px); border-radius: 22px; font-size: 14px; line-height: 1.5;
+  }
+  #dock {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    background: rgba(255,255,255,0.2); backdrop-filter: blur(24px);
+    border: 1px solid rgba(255,255,255,0.28); border-radius: 28px; padding: 12px 10px;
+  }
+  #launch-fx {
+    position: fixed; z-index: 90; pointer-events: none; border-radius: 24px;
+    background: var(--accent); opacity: 0; transform: scale(0.2);
+    transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.28s ease;
+  }
+  #launch-fx.active { opacity: 0.92; transform: scale(18); }
+  #settings-modal {
+    position: fixed; inset: 0; z-index: 80; background: rgba(6, 16, 28, 0.94);
+    backdrop-filter: blur(24px); padding: 24px 18px; display: flex; flex-direction: column; gap: 16px;
+    transform: translateY(100%); transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1); overflow-y: auto;
+  }
+  #settings-modal.open { transform: translateY(0); }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; }
+  .close-btn { padding: 8px 16px; border-radius: 99px; border: none; background: var(--accent); color: #00131f; font-weight: 700; cursor: pointer; }
+  .beach-card {
+    border-radius: 24px; padding: 36px 20px; text-align: center; cursor: pointer;
+    background: linear-gradient(180deg, #0284c7 0%, #38bdf8 52%, #fde68a 82%, #d97706 100%);
+  }
+  .beach-card h1 { font-size: 36px; font-weight: 700; color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,0.35); }
+  .theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .swatch { height: 46px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.4); cursor: pointer; font-size: 11px; font-weight: 600; color: #fff; }
+  .info-box { background: rgba(255,255,255,0.08); border-radius: 18px; padding: 14px 16px; font-size: 13px; line-height: 1.6; }
+  #block-modal { position: fixed; inset: 0; z-index: 95; background: #0b1220; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  #block-modal.open { display: flex; }
+  #bb-grid { display: grid; grid-template-columns: repeat(8, 36px); gap: 4px; background: #172033; padding: 8px; border-radius: 14px; }
+  .bb-cell { width: 36px; height: 36px; border-radius: 6px; background: #243047; cursor: pointer; }
+  .bb-cell.on { background: var(--accent); }
+</style>
+</head>
+<body>
+  <div id="lockscreen">
+    <div style="text-align:center;">
+      <div class="lock-time" id="clock">12:00</div>
+      <div class="lock-date" id="date">Pazar, 27 Aralık</div>
+    </div>
+    <div class="unlock-area">
+      <button class="unlock-btn" onclick="unlockPhone()">Kilidi Aç</button>
+      <div class="home-bar"></div>
+    </div>
+  </div>
+
+  <div id="home">
+    <div class="top-bar">
+      <div class="brand-pill">BeachOS1 · Varsayılan Ana Ekran</div>
+      <button class="settings-btn" onclick="openSettings()" aria-label="Ayarlar">⚙</button>
+    </div>
+    <div id="app-grid"></div>
+    <div id="dock"></div>
+  </div>
+
+  <div id="launch-fx"></div>
+
+  <div id="settings-modal">
+    <div class="modal-header">
+      <h2>Başlatıcı Ayarları</h2>
+      <button class="close-btn" onclick="closeSettings()">Kapat</button>
+    </div>
+    <div class="beach-card" onclick="openBlockBlast()">
+      <h1>BeachOS1</h1>
+      <p>Sürüm bilgisi · Block Blast için dokun</p>
+    </div>
+    <div class="info-box">
+      <b>Uygulama Rolü:</b> Varsayılan Ana Ekran (Home / Başlatıcı)<br>
+      <b>Sürüm:</b> BeachOS1 v1.0 · 4x4 Gerçek Uygulama Izgarası + 4'lü Dock
+    </div>
+    <div class="theme-grid" id="theme-grid"></div>
+  </div>
+
+  <div id="block-modal">
+    <div style="display:flex;justify-content:space-between;width:320px;align-items:center;">
+      <b>Block Blast · Skor: <span id="bb-score">0</span></b>
+      <button class="close-btn" onclick="closeBlockBlast()">Çık</button>
+    </div>
+    <div id="bb-grid"></div>
+  </div>
+
+<script>
+  const THEMES = [
+    { name: 'Okyanus', accent: '#38bdf8', wall: 'linear-gradient(180deg,#0284c7 0%,#0369a1 50%,#0f172a 100%)' },
+    { name: 'Gün Batımı', accent: '#fb923c', wall: 'linear-gradient(180deg,#f97316 0%,#e11d48 55%,#1e1b4b 100%)' },
+    { name: 'Nane', accent: '#34d399', wall: 'linear-gradient(180deg,#10b981 0%,#047857 55%,#064e3b 100%)' },
+    { name: 'Lavanta', accent: '#a78bfa', wall: 'linear-gradient(180deg,#8b5cf6 0%,#6d28d9 55%,#1e1b4b 100%)' },
+    { name: 'Mercan', accent: '#f472b6', wall: 'linear-gradient(180deg,#ec4899 0%,#be185d 55%,#3b0764 100%)' },
+    { name: 'Kum', accent: '#fbbf24', wall: 'linear-gradient(180deg,#f59e0b 0%,#b45309 55%,#27150a 100%)' },
+    { name: 'Turkuaz', accent: '#2dd4bf', wall: 'linear-gradient(180deg,#14b8a6 0%,#0f766e 55%,#042f2e 100%)' },
+    { name: 'Gece', accent: '#60a5fa', wall: 'linear-gradient(180deg,#1e3a8a 0%,#0f172a 55%,#000000 100%)' }
+  ];
+  const DOCK_TARGETS = [
+    { label: 'WhatsApp', pkg: 'com.whatsapp' },
+    { label: 'Ayarlar', pkg: 'android.settings.SETTINGS' },
+    { label: 'Kamera', pkg: 'android.media.action.STILL_IMAGE_CAMERA' },
+    { label: 'Telefon', pkg: 'android.intent.action.DIAL' }
+  ];
+
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('date').textContent = now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  setInterval(updateClock, 1000); updateClock();
+
+  function unlockPhone() { document.getElementById('lockscreen').classList.add('unlocked'); }
+  function applyTheme(i) {
+    const t = THEMES[i];
+    document.documentElement.style.setProperty('--accent', t.accent);
+    document.documentElement.style.setProperty('--wall', t.wall);
+    localStorage.setItem('beachos_theme', i);
+  }
+  function renderThemes() {
+    const grid = document.getElementById('theme-grid'); grid.innerHTML = '';
+    THEMES.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.className = 'swatch'; b.style.background = t.wall; b.textContent = t.name;
+      b.onclick = () => applyTheme(i); grid.appendChild(b);
+    });
+  }
+  function launchRealApp(pkgOrAction, el) {
+    const fx = document.getElementById('launch-fx'), r = el.getBoundingClientRect();
+    fx.style.left = (r.left + r.width / 2 - 20) + 'px';
+    fx.style.top = (r.top + r.height / 2 - 20) + 'px';
+    fx.style.width = fx.style.height = '40px';
+    fx.classList.add('active');
+    setTimeout(() => {
+      if (window.AndroidBridge?.launchApp) window.AndroidBridge.launchApp(pkgOrAction);
+      else alert('AndroidBridge olmadan gerçek uygulama açılamaz: ' + pkgOrAction);
+      setTimeout(() => fx.classList.remove('active'), 250);
+    }, 180);
+  }
+  function loadDeviceApps() {
+    const grid = document.getElementById('app-grid'), dock = document.getElementById('dock');
+    grid.innerHTML = ''; dock.innerHTML = '';
+    DOCK_TARGETS.forEach(item => {
+      const d = document.createElement('div'); d.className = 'app-item';
+      d.innerHTML = `<div class="app-icon" style="font-weight:700;font-size:18px;">${item.label[0]}</div><div class="app-name">${item.label}</div>`;
+      d.onclick = () => launchRealApp(item.pkg, d); dock.appendChild(d);
+    });
+    if (window.AndroidBridge?.getInstalledApps) {
+      JSON.parse(window.AndroidBridge.getInstalledApps()).forEach(app => {
+        const d = document.createElement('div'); d.className = 'app-item';
+        const icon = app.icon ? `<img class="app-icon" src="data:image/png;base64,${app.icon}" alt="${app.name}">` : `<div class="app-icon">${app.name[0]}</div>`;
+        d.innerHTML = `${icon}<div class="app-name">${app.name}</div>`;
+        d.onclick = () => launchRealApp(app.packageName, d); grid.appendChild(d);
+      });
+    } else {
+      grid.innerHTML = `<div class="empty-note"><b>Gerçek Uygulama Modu</b><br>APK köprüsü (<code>AndroidBridge</code>) bağlı değilken cihaz uygulamaları listelenmez.</div>`;
+    }
+  }
+  function openSettings() { document.getElementById('settings-modal').classList.add('open'); }
+  function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+  let bbScore = 0;
+  function openBlockBlast() {
+    document.getElementById('block-modal').classList.add('open');
+    const g = document.getElementById('bb-grid');
+    if (!g.children.length) for (let i = 0; i < 64; i++) {
+      const c = document.createElement('div'); c.className = 'bb-cell';
+      c.onclick = () => { c.classList.toggle('on'); bbScore += 10; document.getElementById('bb-score').textContent = bbScore; };
+      g.appendChild(c);
+    }
+  }
+  function closeBlockBlast() { document.getElementById('block-modal').classList.remove('open'); }
+  applyTheme(Number(localStorage.getItem('beachos_theme') || 0)); renderThemes(); loadDeviceApps();
+</script>
+</body>
+</html>
